@@ -1,0 +1,55 @@
+services:
+  postgres-debug:
+    build: .
+    container_name: postgres-troubleshoot
+    environment:
+      - PGPASSWORD=${DB_PASSWORD:-}
+    volumes:
+      - ./results:/tmp/results
+      - ./scripts:/opt/custom_scripts:ro
+    networks:
+      - postgres-debug-net
+    stdin_open: true
+    tty: true
+    # Uncomment to run specific test automatically
+    # command: /opt/scripts/connection_speed_test.sh ${DB_HOST} ${DB_PORT} ${DB_NAME} ${DB_USER} ${DB_PASSWORD}
+
+  # Optional: Local PostgreSQL for comparison testing
+  postgres-local:
+    image: postgres:15-alpine
+    container_name: postgres-local
+    environment:
+      POSTGRES_DB: testdb
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpass
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_local_data:/var/lib/postgresql/data
+    networks:
+      - postgres-debug-net
+    # Uncomment for performance tuning
+    # command: |
+    #   postgres
+    #   -c shared_preload_libraries=pg_stat_statements
+    #   -c pg_stat_statements.track=all
+    #   -c max_connections=200
+    #   -c shared_buffers=256MB
+    #   -c effective_cache_size=1GB
+
+  # Network monitoring container
+  netshoot:
+    image: nicolaka/netshoot
+    container_name: netshoot-debug
+    networks:
+      - postgres-debug-net
+    stdin_open: true
+    tty: true
+    command: /bin/bash
+
+volumes:
+  postgres_local_data:
+
+networks:
+  postgres-debug-net:
+    driver: bridge
